@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Step through overlapping catalog pages. Follow the next-page marker, count repeated product IDs and compare keeping the first price with keeping the latest one."
+    />
+    <title>Web scraper pagination simulator | Wirebrain</title>
+    <link rel="stylesheet" href="demo.css" />
+    <script src="model.js"></script>
+    <link rel="canonical" href="https://onchainalpha.github.io/web-scraper-pagination/" />
+    <style>
+      body {
+        --accent: #a9d2ff;
+      }
+      .controls {
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+      button,
+      input[type="number"],
+      select {
+        font: inherit;
+        padding: 8px 13px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--accent);
+      }
+      input[type="number"],
+      select {
+        height: 42px;
+        background: var(--bg);
+        color: inherit;
+        min-width: 0;
+        max-width: 100%;
+      }
+      input[type="number"] {
+        width: 118px;
+        cursor: text;
+      }
+      input[type="range"] {
+        width: 140px;
+      }
+      label {
+        font-size: 15px;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      textarea {
+        resize: vertical;
+        font: 15px/1.5 var(--mono);
+        padding: 12px;
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        color: inherit;
+        overflow-wrap: anywhere;
+        display: block;
+        margin: 10px 0;
+      }
+      .field {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 9px 0;
+        gap: 6px;
+      }
+      .step {
+        border-top: 1px solid var(--line);
+        padding: 12px 0;
+        overflow-wrap: anywhere;
+      }
+      .step p {
+        font-size: 15px;
+      }
+      .tag {
+        overflow-wrap: anywhere;
+      }
+      article h2 {
+        margin-bottom: 15px;
+      }
+      output {
+        font-size: 16px;
+      }
+      pre {
+        font: 15px/1.5 var(--mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        margin: 10px 0;
+      }
+      .bar {
+        margin: 12px 0;
+      }
+      #result,
+      strong,
+      p {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 500px) {
+        .controls label {
+          width: 100%;
+          justify-content: space-between;
+        }
+        .field {
+          flex-wrap: wrap;
+        }
+        .row {
+          flex-wrap: wrap;
+        }
+        select {
+          font-size: 14px;
+        }
+      }
+      button[aria-pressed="true"] {
+        color: var(--bg);
+      }
+      .row,
+      .choice {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .step:last-child {
+        padding-bottom: 0;
+      }
+      input[type="text"] {
+        min-width: 0;
+        width: 100%;
+        height: auto;
+        background: var(--bg);
+        color: inherit;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font: 15px/1.5 var(--mono);
+        padding: 10px;
+        cursor: text;
+      }
+      .choice {
+        gap: 4px;
+      }
+      .choice button {
+        border: 0;
+        padding: 7px 12px;
+      }
+      article {
+        overflow-wrap: anywhere;
+      }
+      .controls {
+        justify-content: flex-start;
+      }
+      .controls output {
+        order: 0;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      pre {
+        background: var(--bg);
+        color: var(--accent);
+        border-radius: 8px;
+        padding: 13px;
+        font-size: 14px;
+      }
+      body {
+        --accent: #8dd3ff;
+      }
+      #next {
+        background: var(--accent);
+        color: var(--bg);
+      }
+      #trail {
+        display: flex;
+        align-items: center;
+        margin-bottom: 18px;
+      }
+      #trail button {
+        flex: 1;
+      }
+      #trail button.done {
+        border-color: var(--accent);
+      }
+      #trail i {
+        width: 5%;
+        border-top: 1px dashed var(--subtle);
+      }
+      #incoming strong {
+        color: var(--accent);
+      }
+      #incoming .repeat {
+        color: var(--warm);
+      }
+      #explain {
+        margin-top: 12px;
+        font-size: 14px;
+      }
+      #catalog .row {
+        padding: 7px 0;
+        border-top: 1px solid var(--line);
+        font-size: 15px;
+      }
+      #catalog span:last-child {
+        font-family: var(--mono);
+        color: var(--accent);
+      }
+      @media (max-width: 440px) {
+        #trail button {
+          padding: 7px 2px;
+          font-size: 14px;
+        }
+        .controls button {
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body class="ai">
+    <main>
+      <header>
+        <a class="brand" href="https://wirebrain.onchainbureau.com/">
+          <svg
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 16 16"
+            width="32"
+            height="32"
+          >
+            <rect width="16" height="16" fill="#07090B" />
+            <path
+              fill="#F3F2ED"
+              d="M8,2L10.25,2C11.955,2 13,3.045 13,4.75L13,6.25L11.75,7.5L14,9L14,11.25C14,12.955 12.955,14 11.25,14L8,14ZM4.75,2L6,2L6,14L4.75,14C3.045,14 2,12.955 2,11.25L2,4.75C2,3.045 3.045,2 4.75,2Z"
+            />
+          </svg>
+          Wirebrain <span>by Onchain Bureau</span>
+        </a>
+        <span class="tag">Page collection / Demo</span>
+      </header>
+      <h1>Four pages. <em>How many products?</em></h1>
+      <p class="lead">
+        Step through overlapping catalog pages. Follow the next-page marker, count repeated product
+        IDs and compare keeping the first price with keeping the latest one.
+      </p>
+      <noscript>Turn on JavaScript to try this example.</noscript>
+      <div class="controls">
+        <button id="reset">Start over</button><button id="next">Next page →</button
+        ><button id="finish">Read all pages</button
+        ><label><input id="latest" type="checkbox" />Keep latest price</label>
+      </div>
+      <nav id="trail" aria-label="Sample page"></nav>
+      <div class="grid">
+        <article>
+          <div class="row">
+            <h2 id="heading"></h2>
+            <span id="cursor" class="tag"></span>
+          </div>
+          <div id="incoming"></div>
+          <p id="explain"></p>
+        </article>
+        <article>
+          <div class="row">
+            <h2>Unique catalog</h2>
+            <span id="progress" class="tag"></span>
+          </div>
+          <div id="catalog"></div>
+        </article>
+      </div>
+      <p class="result" id="result" role="status"></p>
+      <p class="note">
+        These four catalog pages and their prices are fictional. All data is bundled locally. No
+        crawler runs and no external page is requested.
+      </p>
+    </main>
+    <footer>
+      <p>
+        Want the rest of the code?
+        <a href="mailto:info@onchainbureau.com?subject=GitHub%20%2F%20web-scraper-pagination"
+          >Email Onchain Bureau</a
+        >
+        or ask about joining <a href="https://t.me/web3bdhub">Web3 BD Hub</a> by referral.
+      </p>
+      <a href="https://wirebrain.onchainbureau.com/">Explore Wirebrain ↗</a>
+    </footer>
+    <script>
+      const get = (id) => document.getElementById(id);
+      function element(tag, text = "", className = "") {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        node.className = className;
+        return node;
+      }
+      let page = 1;
+      const buttons = [1, 2, 3, 4].map((number) => {
+        const button = element("button", "Page " + number);
+        button.onclick = () => {
+          page = number;
+          render();
+        };
+        if (number > 1) get("trail").append(element("i"));
+        get("trail").append(button);
+        return button;
+      });
+      function render() {
+        const latest = get("latest").checked;
+        const state = collectPages(page, latest);
+        buttons.forEach((button, i) => {
+          button.setAttribute("aria-pressed", String(i + 1 === page));
+          button.className = i + 1 < page ? "done" : "";
+        });
+        get("heading").textContent = "Page " + page + " rows";
+        get("cursor").textContent = state.next ? "Next · " + state.next : "End of list";
+        get("next").disabled = get("finish").disabled = !state.next;
+        get("incoming").replaceChildren();
+        for (const item of state.current) {
+          const block = element("div", "", "step"),
+            row = element("div", "", "row");
+          row.append(
+            element("span", item.id + " · " + item.name),
+            element("strong", "$" + item.price),
+          );
+          block.append(
+            row,
+            item.previous === null
+              ? element("p", "New ID")
+              : element("p", "Repeat · previous price $" + item.previous, "repeat"),
+          );
+          get("incoming").append(block);
+        }
+        get("explain").textContent = latest
+          ? "Replace earlier prices when an ID repeats."
+          : "Keep the first price seen for each ID.";
+        const n = state.catalog.length;
+        get("progress").textContent = n + state.repeated + " rows read";
+        get("catalog").replaceChildren();
+        for (const item of state.catalog) {
+          const row = element("div", "", "row");
+          row.append(
+            element("span", item.id + " · " + item.name),
+            element("span", "P" + item.source + " · $" + item.price),
+          );
+          get("catalog").append(row);
+        }
+        get("result").textContent =
+          n +
+          " unique products from " +
+          (n + state.repeated) +
+          " rows. " +
+          state.repeated +
+          (state.repeated === 1 ? " repeated ID." : " repeated IDs.");
+      }
+      get("next").onclick = () => {
+        if (page < 4) page++;
+        render();
+      };
+      get("reset").onclick = () => {
+        page = 1;
+        get("latest").checked = false;
+        render();
+      };
+      get("finish").onclick = () => {
+        page = 4;
+        render();
+      };
+      get("latest").onchange = render;
+      render();
+    </script>
+  </body>
+</html>
